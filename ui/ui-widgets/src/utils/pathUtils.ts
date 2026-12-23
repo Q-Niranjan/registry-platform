@@ -92,18 +92,7 @@ export const parseDataPath = (
 export const resolveWidgetIdValue = (
   values: Record<string, any>,
   ref: string
-): any => {
-  if (!ref) {
-    return undefined;
-  }
-  if (ref.includes('.')) {
-    return getValueByPath(values, ref);
-  }
-  if (Object.prototype.hasOwnProperty.call(values, ref)) {
-    return values[ref];
-  }
-  return undefined;
-};
+): any => resolveStoreRef(values, ref);
 
 export const getWidgetValue = (
   values: Record<string, any>,
@@ -132,7 +121,8 @@ export const getWidgetValue = (
 
 /**
  * Set value in widget state using data path.
- * Pass `undefined` to clear the path(s) and widgetId entry.
+ * When a data path is present, only that UUID path is written.
+ * Pass `undefined` to clear the path(s), or the widgetId entry when there is no path.
  */
 export const setWidgetValue = (
   currentValues: Record<string, any>,
@@ -149,20 +139,19 @@ export const setWidgetValue = (
   };
 
   if (value === undefined) {
-    let cleared = currentValues;
     if (!dataPath) {
-      return clearWidgetId(cleared);
+      return clearWidgetId(currentValues);
     }
     if (typeof dataPath === 'string') {
-      cleared = deleteValueByPath(cleared, dataPath);
-    } else {
-      for (const path of Object.values(dataPath)) {
-        if (typeof path === 'string') {
-          cleared = deleteValueByPath(cleared, path);
-        }
+      return deleteValueByPath(currentValues, dataPath);
+    }
+    let cleared = currentValues;
+    for (const path of Object.values(dataPath)) {
+      if (typeof path === 'string') {
+        cleared = deleteValueByPath(cleared, path);
       }
     }
-    return clearWidgetId(cleared);
+    return cleared;
   }
 
   if (!dataPath) {
@@ -170,8 +159,7 @@ export const setWidgetValue = (
   }
 
   if (typeof dataPath === 'string') {
-    const next = setValueByPath(currentValues, dataPath, value);
-    return widgetId ? { ...next, [widgetId]: value } : next;
+    return setValueByPath(currentValues, dataPath, value);
   }
 
   let newValues = { ...currentValues };
@@ -192,6 +180,36 @@ export const setWidgetValue = (
       }
     }
   }
-  return widgetId ? { ...newValues, [widgetId]: value } : newValues;
+  return newValues;
+};
+
+const uuidPrefixFromDataPath = (
+  dataPath: string | Record<string, string> | undefined,
+): string | undefined => {
+  const path =
+    typeof dataPath === 'string'
+      ? dataPath
+      : dataPath && typeof dataPath === 'object'
+        ? Object.values(dataPath).find((entry) => typeof entry === 'string' && entry.includes('.'))
+        : undefined;
+  if (!path || !path.includes('.')) return undefined;
+  return path.split('.').slice(0, -1).join('.');
+};
+
+/** Resolve a dependsOn / field ref from UUID paths. widget-id aliases are not used. */
+export const resolveStoreRef = (
+  values: Record<string, any>,
+  ref: string,
+  dataPath?: string | Record<string, string>,
+): any => {
+  if (!ref) return undefined;
+  if (ref.includes('.')) {
+    return getValueByPath(values, ref);
+  }
+  const prefix = uuidPrefixFromDataPath(dataPath);
+  if (prefix) {
+    return getValueByPath(values, `${prefix}.${ref}`);
+  }
+  return values[ref];
 };
 

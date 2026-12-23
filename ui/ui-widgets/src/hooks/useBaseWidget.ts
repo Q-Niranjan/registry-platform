@@ -3,7 +3,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { BaseWidgetConfig, DataSourceRequestHandler } from '../types';
 import { WidgetRootState } from '../store';
 import { setValue, setValues, setError, setTouched, setLoading, setDataSource } from '../store/widgetSlice';
-import { getWidgetValue, setWidgetValue } from '../utils/pathUtils';
+import { getWidgetValue, resolveStoreRef, setWidgetValue } from '../utils/pathUtils';
 import { validateWidget } from '../utils/validation';
 import { getDateWidgetConstraintError } from '../utils/dateInput';
 import { shouldShowWidget, shouldEnableWidget, evaluateWidgetConditions, hasVisibilityRules } from '../utils/conditions';
@@ -100,17 +100,6 @@ export const useBaseWidget = (options: UseBaseWidgetOptions) => {
       ? getWidgetValue(values, config['widget-data-path'], widgetId)
       : values[widgetId];
 
-    if (value === undefined) {
-      value = values[widgetId];
-    }
-
-    if (value === undefined && userHasSetValueRef.current && values[widgetId] !== undefined) {
-      value = values[widgetId];
-      if (value !== null && value !== undefined && typeof value === 'object' && !Array.isArray(value)) {
-        value = extractValueFromObject(value);
-      }
-    }
-
     if (value !== null && value !== undefined && typeof value === 'object' && !Array.isArray(value)) {
       value = extractValueFromObject(value);
     }
@@ -125,32 +114,6 @@ export const useBaseWidget = (options: UseBaseWidgetOptions) => {
 
     return value !== undefined ? value : config['widget-data-default'];
   }, [values, config, widgetId, isLayoutWidget, extractValueFromObject]);
-
-  const lastMirroredValueRef = useRef<any>(null);
-
-  // Mirror value from dataPath to widgetId in Redux state if it's not already there.
-  // This is essential for widgets that depend on this widget via 'dependsOn' using its widgetId,
-  // CRITICAL: This ensures that dependencies are resolved correctly when entering Edit mode.
-  useEffect(() => {
-    if (isLayoutWidget || !config['widget-data-path']) {
-      return;
-    }
-
-    const rawValue = getWidgetValue(values, config['widget-data-path'], widgetId);
-    if (rawValue !== undefined && rawValue !== null) {
-      const extractedValue = extractValueFromObject(rawValue);
-      if (
-        values[widgetId] === undefined &&
-        extractedValue !== undefined &&
-        extractedValue !== null &&
-        lastMirroredValueRef.current !== extractedValue
-      ) {
-        lastMirroredValueRef.current = extractedValue;
-        dispatch(setValue({ widgetId, value: extractedValue }));
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [values, config['widget-data-path'], widgetId, isLayoutWidget]);
 
   useEffect(() => {
     if (isLayoutWidget) {
@@ -193,10 +156,9 @@ export const useBaseWidget = (options: UseBaseWidgetOptions) => {
     (newValue: any, validate: boolean = true) => {
       const currentValues = valuesRef.current;
       // Use nullish check — `||` treats '' as missing and breaks clear/Backspace for dialog fields
-      const currentValue =
-        currentValues[widgetId] !== undefined
-          ? currentValues[widgetId]
-          : getWidgetValue(currentValues, config['widget-data-path'], widgetId);
+      const currentValue = config['widget-data-path']
+        ? getWidgetValue(currentValues, config['widget-data-path'], widgetId)
+        : currentValues[widgetId];
 
       // CRITICAL: Prevent setting the same value (avoids unnecessary dispatches and potential loops)
       if (currentValue === newValue) {
@@ -230,12 +192,8 @@ export const useBaseWidget = (options: UseBaseWidgetOptions) => {
       if (!config['widget-data-path']) {
         dispatch(setValue({ widgetId, value: newValue }));
       } else {
-        const currentValuesWithUpdate = {
-          ...valuesRef.current,
-          [widgetId]: newValue,
-        };
         const updatedValues = setWidgetValue(
-          currentValuesWithUpdate,
+          valuesRef.current,
           config['widget-data-path'],
           widgetId,
           newValue
@@ -342,7 +300,6 @@ export const useBaseWidget = (options: UseBaseWidgetOptions) => {
   useEffect(() => {
     if (config['widget-readonly']) {
       userHasSetValueRef.current = false;
-      lastMirroredValueRef.current = null;
     }
   }, [config['widget-readonly']]);
   const dataSource = config['widget-data-source'];
@@ -368,10 +325,11 @@ export const useBaseWidget = (options: UseBaseWidgetOptions) => {
     if (dataSource?.type !== 'api' || !dataSource.dependsOn) {
       return null;
     }
-    if (dataSource.dependsOn.includes('.')) {
-      return getWidgetValue(state.widget.values, dataSource.dependsOn, '');
-    }
-    return state.widget.values[dataSource.dependsOn];
+    return resolveStoreRef(
+      state.widget.values,
+      dataSource.dependsOn,
+      config['widget-data-path'],
+    );
   });
 
   useEffect(() => {
@@ -392,24 +350,11 @@ export const useBaseWidget = (options: UseBaseWidgetOptions) => {
     }
 
     if (dataSource.type === 'api' && dataSource.dependsOn) {
-      let depValue: any = null;
-      if (dataSource.dependsOn.includes('.')) {
-        depValue = getWidgetValue(values, dataSource.dependsOn, '');
-      } else {
-        depValue = values[dataSource.dependsOn];
-
-        if (
-          (depValue === undefined || depValue === null || depValue === '') &&
-          typeof config['widget-data-path'] === 'string' &&
-          config['widget-data-path'].includes('.')
-        ) {
-          const pathParts = config['widget-data-path'].split('.');
-          pathParts.pop(); // Remove current field name
-          const prefix = pathParts.join('.');
-          const tryPath = `${prefix}.${dataSource.dependsOn}`;
-          depValue = getWidgetValue(values, tryPath, '');
-        }
-      }
+      const depValue = resolveStoreRef(
+        values,
+        dataSource.dependsOn,
+        config['widget-data-path'],
+      );
 
       if (depValue === null || depValue === undefined || depValue === '') {
         return;

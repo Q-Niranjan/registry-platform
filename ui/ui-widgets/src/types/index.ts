@@ -221,11 +221,21 @@ export type ConditionOperator =
   | 'contains'
   | 'notContains';
 
-export interface WidgetCondition {
+export interface WidgetFieldCondition {
   field: string;
   operator: ConditionOperator;
   value?: any;
 }
+
+export interface WidgetAndCondition {
+  and: WidgetCondition[];
+}
+
+export interface WidgetOrCondition {
+  or: WidgetCondition[];
+}
+
+export type WidgetCondition = WidgetFieldCondition | WidgetAndCondition | WidgetOrCondition;
 
 export interface WidgetOptionRule {
   action: 'show' | 'hide' | 'enable' | 'disable' | 'require';
@@ -233,7 +243,7 @@ export interface WidgetOptionRule {
 }
 
 export interface WidgetOptions {
-  /**`actions` for multiple sequential rules. */
+  /** `actions` for multiple rules. Show/hide and enable/disable rules are ANDed. */
   action?: 'show' | 'hide' | 'enable' | 'disable' | 'require';
   condition?: WidgetCondition;
   /** Apply enable/disable/show/hide first, then require. */

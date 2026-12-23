@@ -1,5 +1,5 @@
 import { DataSource, DataSourceRequestHandler } from '../types';
-import { getValueByPath, resolveWidgetIdValue } from './pathUtils';
+import { getValueByPath, resolveStoreRef } from './pathUtils';
 
 type ApiDataSource = Extract<DataSource, { type: 'api' }>;
 
@@ -12,11 +12,7 @@ function buildApiRequestContext(
 ): { service: string; endpoint: string; method: string; requestParams: Record<string, any> } | null {
   let depValue: any = null;
   if (dataSource.dependsOn) {
-    if (dataSource.dependsOn.includes('.')) {
-      depValue = getValueByPath(allValues, dataSource.dependsOn);
-    } else {
-      depValue = resolveWidgetIdValue(allValues, dataSource.dependsOn);
-    }
+    depValue = resolveStoreRef(allValues, dataSource.dependsOn);
     if (depValue === null || depValue === undefined || depValue === '') {
       return null;
     }
@@ -28,7 +24,7 @@ function buildApiRequestContext(
   for (const [key, value] of Object.entries(dataSource.params || {})) {
     if (value && typeof value === 'object' && '$field' in value) {
       const field = String((value as { $field: string }).$field);
-      resolvedParams[key] = rowValues[field] ?? allValues[field] ?? getValueByPath(allValues, field);
+      resolvedParams[key] = rowValues[field] ?? resolveStoreRef(allValues, field);
     } else {
       resolvedParams[key] = value;
     }

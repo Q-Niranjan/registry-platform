@@ -277,8 +277,23 @@ const baseWidgetSchema = {
               enum: CONDITION_OPERATORS,
             },
             value: {},
+            and: { type: 'array' as const, items: { type: 'object' as const } },
+            or: { type: 'array' as const, items: { type: 'object' as const } },
           },
-          required: ['field', 'operator'],
+        },
+        actions: {
+          type: 'array' as const,
+          items: {
+            type: 'object' as const,
+            properties: {
+              action: {
+                type: 'string' as const,
+                enum: ['show', 'hide', 'enable', 'disable', 'require'],
+              },
+              condition: { type: 'object' as const },
+            },
+            required: ['action'],
+          },
         },
         minDate: { type: 'string' as const },
         maxDate: { type: 'string' as const },
@@ -455,8 +470,23 @@ export const sectionSchema = {
               enum: CONDITION_OPERATORS,
             },
             value: {},
+            and: { type: 'array' as const, items: { type: 'object' as const } },
+            or: { type: 'array' as const, items: { type: 'object' as const } },
           },
-          required: ['field', 'operator'],
+        },
+        actions: {
+          type: 'array' as const,
+          items: {
+            type: 'object' as const,
+            properties: {
+              action: {
+                type: 'string' as const,
+                enum: ['show', 'hide', 'enable', 'disable', 'require'],
+              },
+              condition: { type: 'object' as const },
+            },
+            required: ['action'],
+          },
         },
       },
       description:

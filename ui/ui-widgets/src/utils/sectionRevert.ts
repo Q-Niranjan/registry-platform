@@ -51,10 +51,13 @@ export function captureSectionEditSnapshot(
     const widgetId = widget['widget-id'];
     const storeDataPath = widget['widget-data-path'];
 
-    if (Object.prototype.hasOwnProperty.call(values, widgetId)) {
-      widgetIds[widgetId] = { present: true, value: cloneValue(values[widgetId]) };
-    } else {
-      widgetIds[widgetId] = { present: false };
+    if (!storeDataPath) {
+      if (Object.prototype.hasOwnProperty.call(values, widgetId)) {
+        widgetIds[widgetId] = { present: true, value: cloneValue(values[widgetId]) };
+      } else {
+        widgetIds[widgetId] = { present: false };
+      }
+      return;
     }
 
     if (typeof storeDataPath === 'string') {
@@ -72,10 +75,13 @@ export function captureSectionEditSnapshot(
     const widgetId = `supporting-doc-${sectionId ?? 'section'}-${index}`;
     const storeDataPath = doc['document-data-path'];
 
-    if (Object.prototype.hasOwnProperty.call(values, widgetId)) {
-      widgetIds[widgetId] = { present: true, value: cloneValue(values[widgetId]) };
-    } else {
-      widgetIds[widgetId] = { present: false };
+    if (!storeDataPath) {
+      if (Object.prototype.hasOwnProperty.call(values, widgetId)) {
+        widgetIds[widgetId] = { present: true, value: cloneValue(values[widgetId]) };
+      } else {
+        widgetIds[widgetId] = { present: false };
+      }
+      return;
     }
 
     if (typeof storeDataPath === 'string') {

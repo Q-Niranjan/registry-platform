@@ -14,10 +14,28 @@ const normalizeBooleanLike = (val: unknown): boolean => {
 /**
  * Evaluate condition against field value
  */
+const isAndCondition = (
+  condition: WidgetCondition,
+): condition is Extract<WidgetCondition, { and: WidgetCondition[] }> =>
+  'and' in condition && Array.isArray(condition.and);
+
+const isOrCondition = (
+  condition: WidgetCondition,
+): condition is Extract<WidgetCondition, { or: WidgetCondition[] }> =>
+  'or' in condition && Array.isArray(condition.or);
+
 export const evaluateCondition = (
   condition: WidgetCondition,
   allValues: Record<string, any>
 ): boolean => {
+  if (isAndCondition(condition)) {
+    return condition.and.every((nested) => evaluateCondition(nested, allValues));
+  }
+
+  if (isOrCondition(condition)) {
+    return condition.or.some((nested) => evaluateCondition(nested, allValues));
+  }
+
   const fieldValue = getValueByPath(allValues, condition.field);
   const { operator, value } = condition;
 
@@ -94,8 +112,8 @@ export interface WidgetConditionState {
 }
 
 /**
- * Evaluate widget-data-options rules sequentially.
- * show/hide and enable/disable only affect visibility and enabled state.
+ * Evaluate widget-data-options rules.
+ * Multiple show/hide rules are ANDed; enable/disable rules are ANDed the same way.
  * require is independent: required = widget-required OR require-condition-match.
  */
 export const evaluateWidgetConditions = (
@@ -118,16 +136,16 @@ export const evaluateWidgetConditions = (
 
     switch (rule.action) {
       case 'show':
-        visible = match;
+        visible = visible && match;
         break;
       case 'hide':
-        visible = !match;
+        visible = visible && !match;
         break;
       case 'enable':
-        enabled = match;
+        enabled = enabled && match;
         break;
       case 'disable':
-        enabled = !match;
+        enabled = enabled && !match;
         break;
       case 'require':
         required = baseRequired || match;

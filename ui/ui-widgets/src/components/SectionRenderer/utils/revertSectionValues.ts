@@ -84,6 +84,10 @@ export const revertSectionValues = ({
       );
       const restoreValue = emptyRestoreValue(widget, schemaValue);
       newStoreValues = setWidgetValue(newStoreValues, dataPath, widgetId, restoreValue);
+      if (Object.prototype.hasOwnProperty.call(newStoreValues, widgetId)) {
+        const { [widgetId]: _alias, ...withoutAlias } = newStoreValues;
+        newStoreValues = withoutAlias;
+      }
 
       if (isTableLikeWidget(widget)) {
         newStoreValues = clearTableCellDraftKeys(newStoreValues, widgetId);
@@ -102,6 +106,10 @@ export const revertSectionValues = ({
           widgetId,
           oldValue === undefined ? null : oldValue,
         );
+        if (Object.prototype.hasOwnProperty.call(newStoreValues, widgetId)) {
+          const { [widgetId]: _alias, ...withoutAlias } = newStoreValues;
+          newStoreValues = withoutAlias;
+        }
       });
     }
   } else if (editEntrySnapshot) {

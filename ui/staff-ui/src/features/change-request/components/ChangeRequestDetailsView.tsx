@@ -23,6 +23,7 @@ import { parseAweCurrentStage } from "@/features/approval/utils/aweStatusSummary
 import { REGISTRY_CHANGE_REQUEST_ARTIFACT } from "@/features/approval/constants";
 import { useFetch } from "@/shared/hooks/useFetch";
 import { buildSectionDataMap } from "@/features/shared/utils";
+import { mergeChangeRequestViewRecords } from "@/features/change-request/utils/mergeChangeRequestViewRecords";
 import { ChangeRequestValuesTabs } from "./ChangeRequestValuesTabs";
 import CRHeaderSkeleton from "./CRHeaderSkeleton";
 import SectionSchemaSkeleton from "./SectionSchemaSkeleton";
@@ -97,10 +98,13 @@ export default function ChangeRequestDetailsView({ changeId, breadcrumb }: Props
         () =>
             buildSectionDataMap(
                 sectionRegisterId,
-                details?.change_payload,
+                mergeChangeRequestViewRecords(
+                    details?.change_payload,
+                    details?.current_register_data,
+                ),
                 isListSection
             ),
-        [details?.change_payload, isListSection, sectionRegisterId]
+        [details?.change_payload, details?.current_register_data, isListSection, sectionRegisterId]
     );
 
     const oldSectionData = useMemo(

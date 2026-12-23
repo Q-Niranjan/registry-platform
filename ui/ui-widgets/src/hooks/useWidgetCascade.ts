@@ -2,8 +2,9 @@ import { useEffect, useRef } from 'react';
 import { useDispatch } from 'react-redux';
 import { useWidgetEventBus } from './useWidgetEventBus';
 import { BaseWidgetConfig, DataSourceRequestHandler } from '../types';
-import { setValue, setDataSource } from '../store/widgetSlice';
+import { replaceValues, setValue, setDataSource } from '../store/widgetSlice';
 import { getApiDataSource, transformDataSourceOptions } from '../utils/dataSource';
+import { setWidgetValue } from '../utils/pathUtils';
 
 
 export interface UseWidgetCascadeOptions {
@@ -52,7 +53,16 @@ export const useWidgetCascade = (options: UseWidgetCascadeOptions) => {
       const currentHandler = handlerRef.current;
 
       if (clearOnChange) {
-        dispatch(setValue({ widgetId, value: undefined }));
+        if (config['widget-data-path']) {
+          dispatch(replaceValues(setWidgetValue(
+            currentValues,
+            config['widget-data-path'],
+            widgetId,
+            undefined,
+          )));
+        } else {
+          dispatch(setValue({ widgetId, value: undefined }));
+        }
       }
 
       if (reloadOnChange && currentHandler) {
